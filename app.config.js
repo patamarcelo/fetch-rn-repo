@@ -105,7 +105,7 @@ export default {
 
             config: {
                 googleMapsApiKey: req(
-                    "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY"
+                    "GOOGLE_MAPS_IOS_API_KEY"
                 ),
             },
         },
