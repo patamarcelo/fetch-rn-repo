@@ -607,14 +607,13 @@ const NavigationHomeScreen = ({ navigation }) => {
 		useCallback(() => {
 			dispatch(geralActions.hydrateNavigationMapState());
 
-			if (!navigationMapData.length && navigationMapStatus !== "pending") {
-				dispatch(fetchNavigationMapData({}))
-					.unwrap()
-					.catch((error) => {
-						console.log("Erro ao carregar dados de navegação na Home:", error);
-					});
-			}
-		}, [dispatch, navigationMapData.length, navigationMapStatus])
+			// Revalidate on focus while the persisted data stays available.
+			dispatch(fetchNavigationMapData({}))
+				.unwrap()
+				.catch((error) => {
+					console.log("Erro ao carregar dados de navegação na Home:", error);
+				});
+		}, [dispatch])
 	);
 
 	const handleToggleDetails = (farmId) => {

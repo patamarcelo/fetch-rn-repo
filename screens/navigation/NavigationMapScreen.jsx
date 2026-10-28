@@ -890,6 +890,7 @@ const NavigationMapScreen = ({ navigation, route }) => {
 	const [mapReady, setMapReady] = useState(false);
 
 	const [userLocation, setUserLocation] = useState(null);
+	const [locationPermissionGranted, setLocationPermissionGranted] = useState(false);
 	const [followUser, setFollowUser] = useState(false);
 	const [infoMode, setInfoMode] = useState(false);
 	const [infoParcel, setInfoParcel] = useState(null);
@@ -1038,7 +1039,7 @@ const NavigationMapScreen = ({ navigation, route }) => {
 			try {
 				const currentPermission = await Location.getForegroundPermissionsAsync();
 
-				if (currentPermission.status === "denied") {
+				if (currentPermission.status === "denied" && !currentPermission.canAskAgain) {
 					Alert.alert(
 						"Permissão de localização",
 						"A localização está desativada para este app. Ative nas configurações para acompanhar sua posição no mapa.",
@@ -1055,6 +1056,8 @@ const NavigationMapScreen = ({ navigation, route }) => {
 				if (currentPermission.status !== "granted") {
 					finalPermission = await Location.requestForegroundPermissionsAsync();
 				}
+
+				setLocationPermissionGranted(finalPermission.status === "granted");
 
 				if (finalPermission.status !== "granted") return;
 
@@ -1098,10 +1101,9 @@ const NavigationMapScreen = ({ navigation, route }) => {
 		const hasData =
 			Array.isArray(navigationMapData) && navigationMapData.length > 0;
 
-		const isLoading = navigationMapStatus === "pending";
 		const hasSelectedContext = !!selectedSafra && !!selectedCiclo;
 
-		if (!hasFiltersIndex && !hasData && !isLoading && !hasSelectedContext) {
+		if (!hasFiltersIndex && !hasData && navigationMapStatus === "idle" && !hasSelectedContext) {
 			dispatch(fetchNavigationMapData({}));
 		}
 	}, [
@@ -1645,6 +1647,8 @@ const NavigationMapScreen = ({ navigation, route }) => {
 			if (!loc) {
 				const permission = await Location.requestForegroundPermissionsAsync();
 
+				setLocationPermissionGranted(permission.status === "granted");
+
 				if (permission.status !== "granted") {
 					Alert.alert(
 						"Localização",
@@ -2022,7 +2026,11 @@ const NavigationMapScreen = ({ navigation, route }) => {
 					provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_GOOGLE}
 					initialRegion={initialRegion}
 					mapType="satellite"
-					showsUserLocation={followUser}
+					showsUserLocation={locationPermissionGranted}
+					onUserLocationChange={(event) => {
+						const coords = event.nativeEvent.coordinate;
+						if (coords) setUserLocation({ coords });
+					}}
 					showsMyLocationButton={false}
 					showsCompass
 					toolbarEnabled={false}

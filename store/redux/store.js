@@ -12,17 +12,9 @@ const geralPersistConfig = {
 	key: "geral",
 	storage: AsyncStorage,
 	blacklist: [
-		"navigationMapData",
-		"navigationMapFilters",
-		"navigationMapTotals",
-		"navigationMapCurrentSafra",
-		"navigationMapCurrentCiclo",
 		"navigationMapSelectedParcels",
-		"navigationMapByKey",
 		"navigationMapStatus",
 		"navigationMapError",
-		"navigationMapLastFetch",
-		"navigationMapFiltersIndex",
 		"mapDataPlot",
 	],
 };
