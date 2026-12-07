@@ -1,7 +1,7 @@
 import { Alert, Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { newMapArr } from "../screens/plot-helper";
+import { newMapArr, filterFarmBoxMapRows } from "../screens/plot-helper";
 
 let sharingInProgress = false; // <-- evita share duplicado simultâneo
 const SHARE_TIMEOUT = 20000;   // 20s
@@ -30,21 +30,13 @@ export const exportPolygonsAsKML = async (data, mapPlotData, selectedParcelas) =
   try {
     sharingInProgress = true;
 
-    const filteredParcelas =
-      (selectedParcelas?.length ?? 0) > 0
-        ? selectedParcelas.map(p => p.parcela)
-        : (data?.parcelas ?? []).map(p => p.parcela);
-
-    const farmName = data?.farmName ?? "";
-    const dataFromMap = newMapArr(mapPlotData ?? []);
-    const filteredFarmArr = dataFromMap
-      .filter(d =>
-        (d?.farmName ?? "")
-          .replace("Fazenda", "Projeto")
-          .replace("Cacique", "Cacíque") ===
-        farmName.replace("Fazenda", "Projeto").replace("Cacique", "Cacíque")
-      )
-      .filter(parc => filteredParcelas.includes(parc.talhao));
+    const filteredFarmArr = newMapArr(filterFarmBoxMapRows(mapPlotData, data, {
+      onlyParcels: true,
+      selectedParcelas,
+    })).filter(item =>
+      Array.isArray(item?.coords) && item.coords.length >= 3 &&
+      item.coords.every(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+    );
 
     if (!filteredFarmArr.length) {
       clearTimeout(timeoutId);
