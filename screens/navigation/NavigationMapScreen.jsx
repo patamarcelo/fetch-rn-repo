@@ -865,21 +865,15 @@ const NavigationMapScreen = ({ navigation, route }) => {
 		? selectedParcelsRaw
 		: [];
 
-	const [selectedSafra, setSelectedSafra] = useState(safra || null);
-	const [selectedCiclo, setSelectedCiclo] = useState(ciclo ? normalizeCiclo(ciclo) : null);
+	// The same persisted selection drives both the home and the map.
+	const currentSafraFromRedux = useSelector((state) => state.geral.navigationMapCurrentSafra);
+	const currentCicloFromRedux = useSelector((state) => state.geral.navigationMapCurrentCiclo);
+	const selectedSafra = currentSafraFromRedux || safra || null;
+	const selectedCiclo = normalizeCiclo(currentCicloFromRedux || ciclo);
 	const [filtersVisible, setFiltersVisible] = useState(false);
-
-	const [selectedStatus, setSelectedStatus] = useState(
-		Array.isArray(persistedFilters?.status) ? persistedFilters.status : []
-	);
-
-	const [selectedCultures, setSelectedCultures] = useState(
-		Array.isArray(persistedFilters?.cultura) ? persistedFilters.cultura : []
-	);
-
-	const [selectedVarieties, setSelectedVarieties] = useState(
-		Array.isArray(persistedFilters?.variedade) ? persistedFilters.variedade : []
-	);
+	const selectedStatus = Array.isArray(persistedFilters?.status) ? persistedFilters.status : [];
+	const selectedCultures = Array.isArray(persistedFilters?.cultura) ? persistedFilters.cultura : [];
+	const selectedVarieties = Array.isArray(persistedFilters?.variedade) ? persistedFilters.variedade : [];
 
 	const [selectedProjectLocal, setSelectedProjectLocal] = useState(
 		selectedProjectParam || null
@@ -941,43 +935,6 @@ const NavigationMapScreen = ({ navigation, route }) => {
 		new Animated.Value(FAB_BOTTOM_WITHOUT_SHEET)
 	).current;
 
-
-	const currentSafraFromRedux = useSelector(
-		(state) => state.geral.navigationMapCurrentSafra
-	);
-
-	const currentCicloFromRedux = useSelector(
-		(state) => state.geral.navigationMapCurrentCiclo
-	);
-
-	useEffect(() => {
-		dispatch(
-			geralActions.setNavigationMapFiltersSelected({
-				cultura: selectedCultures,
-				variedade: selectedVarieties,
-				status: selectedStatus,
-			})
-		);
-	}, [
-		dispatch,
-		selectedFarmParam,
-		selectedProjectLocal,
-		selectedCultures,
-		selectedVarieties,
-		selectedStatus,
-	]);
-
-	useEffect(() => {
-		if (!selectedSafra && currentSafraFromRedux) {
-			setSelectedSafra(currentSafraFromRedux);
-		}
-	}, [selectedSafra, currentSafraFromRedux]);
-
-	useEffect(() => {
-		if (!selectedCiclo && currentCicloFromRedux) {
-			setSelectedCiclo(normalizeCiclo(currentCicloFromRedux));
-		}
-	}, [selectedCiclo, currentCicloFromRedux]);
 
 	const filterIndexRows = useMemo(() => {
 		const rows = Array.isArray(navigationMapFiltersIndex) && navigationMapFiltersIndex.length > 0
@@ -1140,20 +1097,6 @@ const NavigationMapScreen = ({ navigation, route }) => {
 		].sort((a, b) => Number(a) - Number(b));
 	}, [filterIndexRows, selectedSafra]);
 
-	useEffect(() => {
-		if (!selectedSafra && safraOptions.length > 0) {
-			setSelectedSafra(safraOptions[0]);
-		}
-	}, [selectedSafra, safraOptions]);
-
-	useEffect(() => {
-		if (!selectedCiclo && cicloOptions.length > 0) {
-			setSelectedCiclo(cicloOptions[0]);
-		}
-	}, [selectedCiclo, cicloOptions]);
-
-
-
 	const cultureOptions = useMemo(() => {
 		return [
 			...new Set(
@@ -1206,30 +1149,6 @@ const NavigationMapScreen = ({ navigation, route }) => {
 		].sort((a, b) => String(a).localeCompare(String(b)));
 	}, [filterIndexRows, selectedSafra, selectedCiclo, selectedCultures]);
 
-	useEffect(() => {
-		if (selectedSafra && safraOptions.length > 0 && !safraOptions.includes(selectedSafra)) {
-			setSelectedSafra(safraOptions[0]);
-		}
-	}, [selectedSafra, safraOptions]);
-
-	useEffect(() => {
-		if (selectedCiclo && cicloOptions.length > 0 && !cicloOptions.includes(String(selectedCiclo))) {
-			setSelectedCiclo(cicloOptions[0]);
-		}
-	}, [selectedCiclo, cicloOptions]);
-
-	useEffect(() => {
-		setSelectedCultures((current) =>
-			current.filter((culture) => cultureOptions.includes(culture))
-		);
-	}, [cultureOptions]);
-
-	useEffect(() => {
-		setSelectedVarieties((current) =>
-			current.filter((variety) => varietyOptions.includes(variety))
-		);
-	}, [varietyOptions]);
-
 	const statusOptions = useMemo(() => {
 		if (navigationMapFilters?.statuses?.length > 0) {
 			return navigationMapFilters.statuses;
@@ -1248,13 +1167,6 @@ const NavigationMapScreen = ({ navigation, route }) => {
 	const lastFetchKeyRef = useRef(null);
 
 	useEffect(() => {
-		dispatch(
-			geralActions.setNavigationMapCurrentFilter({
-				safra: selectedSafra,
-				ciclo: selectedCiclo,
-			})
-		);
-
 		if (!selectedSafra || !selectedCiclo) return;
 
 		const key = `${selectedSafra}__${normalizeCiclo(selectedCiclo)}`;
@@ -1552,35 +1464,18 @@ const NavigationMapScreen = ({ navigation, route }) => {
 		selectedVarieties.length > 0 ||
 		!!selectedProjectLocal;
 
-	const handleToggleStatus = (statusKey) => {
-		setSelectedStatus((current) => {
-			if (current.includes(statusKey)) {
-				return current.filter((item) => item !== statusKey);
-			}
+	const handleToggleStatus = (statusKey) => dispatch(geralActions.setNavigationMapFilter({ key: "status", value: statusKey }));
+	const handleToggleCulture = (culture) => dispatch(geralActions.setNavigationMapFilter({ key: "cultura", value: culture }));
+	const handleToggleVariety = (variety) => dispatch(geralActions.setNavigationMapFilter({ key: "variedade", value: variety }));
 
-			return [...current, statusKey];
-		});
+	const setSelectedSafra = (value) => {
+		const rows = navigationMapFiltersIndex.length ? navigationMapFiltersIndex : navigationMapData;
+		const cycles = [...new Set(rows.filter((row) => normalizeSafra(row.safra) === normalizeSafra(value))
+			.map((row) => normalizeCiclo(row.ciclo)).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+		const nextCiclo = cycles.includes(selectedCiclo) ? selectedCiclo : cycles[0] || null;
+		dispatch(geralActions.setNavigationMapCurrentFilter({ safra: value, ciclo: nextCiclo }));
 	};
-
-	const handleToggleCulture = (culture) => {
-		setSelectedCultures((current) => {
-			if (current.includes(culture)) {
-				return current.filter((item) => item !== culture);
-			}
-
-			return [...current, culture];
-		});
-	};
-
-	const handleToggleVariety = (variety) => {
-		setSelectedVarieties((current) => {
-			if (current.includes(variety)) {
-				return current.filter((item) => item !== variety);
-			}
-
-			return [...current, variety];
-		});
-	};
+	const setSelectedCiclo = (value) => dispatch(geralActions.setNavigationMapCurrentFilter({ safra: selectedSafra, ciclo: value }));
 
 	const handleToggleProject = (projectNameValue) => {
 		setSelectedProjectLocal((current) => {
@@ -1629,10 +1524,7 @@ const NavigationMapScreen = ({ navigation, route }) => {
 	};
 
 	const handleClearFilters = () => {
-		setSelectedStatus([]);
-		setSelectedCultures([]);
-		setSelectedVarieties([]);
-		setOperationalFocusedProjects([]);
+ 		setOperationalFocusedProjects([]);
 		setSelectedProjectLocal(null);
 		setInfoParcel(null);
 

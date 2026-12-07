@@ -15,6 +15,7 @@ const geralPersistConfig = {
 		"navigationMapSelectedParcels",
 		"navigationMapStatus",
 		"navigationMapError",
+		"navigationMapRequestId",
 		"mapDataPlot",
 	],
 };

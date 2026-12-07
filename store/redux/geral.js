@@ -64,13 +64,77 @@ const resetNavigationMapRuntimeState = (state) => {
 	state.navigationMapData = [];
 	state.navigationMapFilters = null;
 	state.navigationMapTotals = null;
-	state.navigationMapCurrentSafra = null;
-	state.navigationMapCurrentCiclo = null;
 	state.navigationMapFiltersIndex = [];
 	state.navigationMapByKey = {};
 	state.navigationMapStatus = "idle";
 	state.navigationMapError = null;
 	state.navigationMapLastFetch = null;
+};
+
+function reconcileNavigationSelection(state, rows, defaultSafra, defaultCiclo) {
+	const text = (value) => String(value ?? "").trim();
+	const cycle = (value) => {
+		const raw = text(value);
+		return raw && Number.isFinite(Number(raw)) ? String(Number(raw)) : raw;
+	};
+	const samePair = (row, safra, ciclo) =>
+		text(row.safra) === text(safra) && cycle(row.ciclo) === cycle(ciclo);
+	const available = rows.filter((row) => text(row?.safra) && cycle(row?.ciclo));
+	const currentSafra = state.navigationMapCurrentSafra;
+	const currentCiclo = state.navigationMapCurrentCiclo;
+	const filters = state.navigationMapFilterSelected;
+	if (!available.length) {
+		// Without any available combination, there is no safe replacement.
+		return { safra: currentSafra, ciclo: currentCiclo, filters };
+	}
+	let pair = available.find((row) => samePair(row, currentSafra, currentCiclo));
+	if (!pair) {
+		const sameSeason = available.filter((row) => text(row.safra) === text(currentSafra));
+		pair = sameSeason.find((row) => samePair(row, defaultSafra, defaultCiclo))
+			|| sameSeason[0]
+			|| available.find((row) => samePair(row, defaultSafra, defaultCiclo))
+			|| available[0];
+	}
+	const safra = text(pair.safra) === text(currentSafra) ? currentSafra : text(pair.safra);
+	const ciclo = cycle(pair.ciclo) === cycle(currentCiclo) ? currentCiclo : cycle(pair.ciclo);
+	const contextRows = available.filter((row) => samePair(row, safra, ciclo));
+	const keys = ["cultura", "variedade", "status"].filter((key) =>
+		Array.isArray(filters[key]) && filters[key].length > 0
+	);
+	const matches = (row, key) => filters[key].some((value) =>
+		text(value) === text(key === "variedade" ? (row.variedade || row.variedade_nome) : row[key])
+	);
+	if (contextRows.some((row) => keys.every((key) => matches(row, key)))) {
+		return { safra, ciclo, filters };
+	}
+	// Keep the maximum number of compatible filter dimensions. On ties,
+	// prefer culture, then variety, then status (which naturally changes over time).
+	let bestKeys = [];
+	for (const row of contextRows) {
+		const candidate = keys.filter((key) => matches(row, key));
+		const priority = (values) =>
+			(values.includes("cultura") ? 4 : 0)
+			+ (values.includes("variedade") ? 2 : 0)
+			+ (values.includes("status") ? 1 : 0);
+		if (candidate.length > bestKeys.length
+			|| (candidate.length === bestKeys.length && priority(candidate) > priority(bestKeys))) {
+			bestKeys = candidate;
+		}
+	}
+	const nextFilters = { ...filters };
+	for (const key of keys) {
+		if (!bestKeys.includes(key)) nextFilters[key] = [];
+	}
+	return { safra, ciclo, filters: nextFilters };
+}
+
+const applyNavigationSelection = (state, rows, safra, ciclo) => {
+	const next = reconcileNavigationSelection(state, rows, safra, ciclo);
+	state.navigationMapCurrentSafra = next.safra;
+	state.navigationMapCurrentCiclo = next.ciclo;
+	if (next.filters !== state.navigationMapFilterSelected) {
+		state.navigationMapFilterSelected = next.filters;
+	}
 };
 
 const normalizeNavigationMapResponse = ({ response, safra, ciclo }) => {
@@ -190,6 +254,7 @@ const initialState = {
 	navigationMapStatus: "idle",
 	navigationMapError: null,
 	navigationMapLastFetch: null,
+	navigationMapRequestId: null,
 	navigationMapFiltersIndex: [],
 };
 
@@ -330,8 +395,8 @@ const geralSlice = createSlice({
 				? payload.filters_index
 				: [];
 			state.navigationMapTotals = payload?.totals || null;
-			state.navigationMapCurrentSafra = payload?.safra || null;
-			state.navigationMapCurrentCiclo = payload?.ciclo || null;
+			applyNavigationSelection(state, state.navigationMapFiltersIndex.length
+				? state.navigationMapFiltersIndex : payload.data, payload?.safra, payload?.ciclo);
 			state.navigationMapStatus = "succeeded";
 			state.navigationMapError = null;
 			state.navigationMapLastFetch = new Date().toISOString();
@@ -443,6 +508,7 @@ const geralSlice = createSlice({
 			state.navigationMapStatus = "idle";
 			state.navigationMapError = null;
 			state.navigationMapLastFetch = null;
+			state.navigationMapRequestId = null;
 		},
 	},
 
@@ -450,14 +516,17 @@ const geralSlice = createSlice({
 		builder
 			.addCase(logout.fulfilled, () => initialState)
 
-			.addCase(fetchNavigationMapData.pending, (state) => {
+			.addCase(fetchNavigationMapData.pending, (state, action) => {
 				ensureNavigationMapState(state);
 
+				state.navigationMapRequestId = action.meta.requestId;
 				state.navigationMapStatus = "pending";
 				state.navigationMapError = null;
 			})
 
 			.addCase(fetchNavigationMapData.fulfilled, (state, action) => {
+				if (state.navigationMapRequestId !== action.meta.requestId) return;
+				state.navigationMapRequestId = null;
 				ensureNavigationMapState(state);
 
 				const { key, safra, ciclo, response } = action.payload || {};
@@ -494,8 +563,8 @@ const geralSlice = createSlice({
 				state.navigationMapFilters = responseFilters;
 				state.navigationMapFiltersIndex = responseFiltersIndex;
 				state.navigationMapTotals = responseTotals;
-				state.navigationMapCurrentSafra = resolvedSafra;
-				state.navigationMapCurrentCiclo = resolvedCiclo;
+				applyNavigationSelection(state, responseFiltersIndex.length
+					? responseFiltersIndex : normalizedData, resolvedSafra, resolvedCiclo);
 				state.navigationMapStatus = "succeeded";
 				state.navigationMapError = null;
 				state.navigationMapLastFetch = now;
@@ -521,6 +590,8 @@ const geralSlice = createSlice({
 			})
 
 			.addCase(fetchNavigationMapData.rejected, (state, action) => {
+				if (state.navigationMapRequestId !== action.meta.requestId) return;
+				state.navigationMapRequestId = null;
 				ensureNavigationMapState(state);
 
 				state.navigationMapStatus = "failed";
