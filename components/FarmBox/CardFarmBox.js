@@ -56,7 +56,7 @@ import * as Sharing from "expo-sharing";
 
 import { exportPolygonsAsKML } from "../../utils/kml-generator";
 import { postKmlMerge } from "../../services/generatekml";
-import { newMapArr } from "../../screens/plot-helper";
+import { newMapArr, filterFarmBoxMapRows } from "../../screens/plot-helper";
 import { SectionList } from "react-native";
 
 import { captureRef } from "react-native-view-shot";
@@ -976,28 +976,14 @@ const CardFarmBox = ({ route, navigation }) => {
             .filter((sec) => sec.items.length > 0);
     }, [visibleBaseData]);
 
-    const escapeFarmName = (s = "") =>
-        s.replace("Fazenda", "Projeto").replace("Cacique", "Cacíque");
-
-    const buildParcelasPayload = (cardData, mapPlotDataParam, selectedParcelasParam = [], ciclo) => {
-        const selected = Array.isArray(selectedParcelasParam) ? selectedParcelasParam : [];
-
-        const filteredParcelas =
-            selected.length > 0
-                ? selected.map((p) => p.parcela)
-                : (cardData?.parcelas ?? []).map((p) => p.parcela);
-
-        const farmName = cardData?.farmName ?? "";
-        const dataFromMap = newMapArr(mapPlotDataParam ?? []);
-
-        const filteredFarmArr = dataFromMap
-            .filter(
-                (d) =>
-                    (d?.farmName ?? "")
-                        .replace("Fazenda", "Projeto")
-                        .replace("Cacique", "Cacíque") === escapeFarmName(farmName)
-            )
-            .filter((parc) => parc?.ciclo === ciclo && filteredParcelas.includes(parc?.talhao));
+    const buildParcelasPayload = (cardData, mapPlotDataParam, selectedParcelasParam = []) => {
+        const filteredFarmArr = newMapArr(filterFarmBoxMapRows(mapPlotDataParam, cardData, {
+            onlyParcels: true,
+            selectedParcelas: selectedParcelasParam,
+        })).filter(item =>
+            Array.isArray(item?.coords) && item.coords.length >= 3 &&
+            item.coords.every(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+        );
 
         const parcelas = filteredFarmArr.map((item) => {
             const coords = (item?.coords ?? []).map((p) => ({
@@ -1529,6 +1515,19 @@ const CardFarmBox = ({ route, navigation }) => {
         };
     };
 
+    const loadMapRowsForCard = async (cardData) => {
+        const params = buildMapParamsForCard(cardData);
+        if (!params?.farm || !params?.pairs?.length) {
+            throw new Error("Não foi possível identificar fazenda, safra e ciclo desta AP.");
+        }
+        const payload = await dispatch(exportPdf(params)).unwrap();
+        return Array.isArray(payload?.data)
+            ? payload.data
+            : Array.isArray(payload?.dados)
+                ? payload.dados
+                : Array.isArray(payload) ? payload : [];
+    };
+
     const handleMapApi = async (cardData) => {
         if (isOpeningMap) {
             return;
@@ -1541,33 +1540,7 @@ const CardFarmBox = ({ route, navigation }) => {
 
             const selected = getSelectedFor(cardData.cardKey);
 
-            const params = buildMapParamsForCard(cardData);
-
-            if (!params?.farm || !params?.pairs?.length) {
-                Alert.alert(
-                    "Atenção",
-                    "Não foi possível identificar fazenda, safra e ciclo desta AP."
-                );
-                return;
-            }
-
-            console.log(
-                "[MAP PARAMS]",
-                JSON.stringify(params, null, 2)
-            );
-
-            const loadedMapPayload = await dispatch(exportPdf(params)).unwrap();
-
-            const routeMapData =
-                Array.isArray(loadedMapPayload?.data)
-                    ? loadedMapPayload.data
-                    : Array.isArray(loadedMapPayload?.dados)
-                        ? loadedMapPayload.dados
-                        : Array.isArray(loadedMapPayload)
-                            ? loadedMapPayload
-                            : [];
-
-
+            const routeMapData = await loadMapRowsForCard(cardData);
 
             navigation.navigate("MapsCreenStack", {
                 data: cardData,
@@ -1603,14 +1576,12 @@ const CardFarmBox = ({ route, navigation }) => {
         try {
             await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
 
-            const ciclo = cardData?.ciclo;
-            const filteredMapPlotData = mapPlotDataParam.filter(
-                (p) => Number(p.ciclo__ciclo) === Number(ciclo)
-            );
-
             const selected = getSelectedFor(cardData.cardKey);
-
-            await exportPolygonsAsKML(cardData, filteredMapPlotData, selected);
+            const rows = await loadMapRowsForCard(cardData);
+            await exportPolygonsAsKML(cardData, rows, selected);
+        } catch (error) {
+            console.log("Erro ao carregar mapa para KML:", error);
+            Alert.alert("Erro", "Não foi possível carregar os polígonos desta AP.");
         } finally {
             setIsSharing(false);
         }
@@ -1633,12 +1604,11 @@ const CardFarmBox = ({ route, navigation }) => {
                     ? selectedParcelasParam
                     : getSelectedFor(cardData.cardKey);
 
-            const ciclo_selected = cardData?.ciclo;
+            const rows = await loadMapRowsForCard(cardData);
             const { parcelas } = buildParcelasPayload(
                 cardData,
-                mapPlotDataParam,
-                selected,
-                ciclo_selected
+                rows,
+                selected
             );
 
             if (!parcelas?.length) {
