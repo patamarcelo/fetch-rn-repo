@@ -1048,12 +1048,12 @@ const CardFarmBox = ({ route, navigation }) => {
     ];
 
     const filteredIcon = (data) => {
-        const filtered = iconDict.filter((dictD) => dictD.cultura === data);
+        const cultura = String(data ?? "").trim().toLowerCase();
+        const matched = iconDict.find(
+            (item) => item.cultura && item.cultura.toLowerCase() === cultura
+        );
 
-        if (filtered.length > 0) {
-            return filtered[0].icon;
-        }
-        return iconDict[3].icon;
+        return matched?.icon ?? require("../../utils/assets/icons/question.png");
     };
 
     const getCultura = (dataCult) => filteredIcon(dataCult.cultura);
