@@ -5,7 +5,7 @@ import { useState, useEffect, createRef, useRef, useMemo, memo, useCallback } fr
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 
-import { newMapArr } from "./plot-helper";
+import { newMapArr, filterFarmBoxMapRows } from "./plot-helper";
 import BottomSheetApp from "../components/MapComp/BottomSheet";
 import { useSelector } from "react-redux";
 import { selectPlotMapData } from "../store/redux/selector";
@@ -389,81 +389,31 @@ const MapScreen = ({ navigation, route }) => {
 	}, [selectedParcelas]);
 
 	const mapSourceData = useMemo(() => {
-		const dataFromJson =
-			Array.isArray(plotMap?.data)
-				? plotMap.data
-				: Array.isArray(plotMap?.dados)
-					? plotMap.dados
-					: Array.isArray(plotMap)
-						? plotMap
-						: [];
-
-		return dataFromJson;
-	}, [plotMap]);
+		// The response belonging to this card must take precedence over the shared Redux cache.
+		if (Array.isArray(routeMapData) && routeMapData.length) return routeMapData;
+		return Array.isArray(plotMap?.data)
+			? plotMap.data
+			: Array.isArray(plotMap?.dados)
+				? plotMap.dados
+				: Array.isArray(plotMap) ? plotMap : [];
+	}, [plotMap, routeMapData]);
 
 	const mapPlotDataForAp = useMemo(() => {
-		if (!Array.isArray(mapSourceData) || !mapSourceData.length) {
-			return [];
-		}
-
-		if (!resolvedFarmId || !resolvedSafra || !resolvedCiclo) {
-			return [];
-		}
-
-		const applicationFarmId = Number(resolvedFarmId);
-		const applicationSafra = String(resolvedSafra ?? "").trim();
-		const applicationCiclo = Number(resolvedCiclo);
-
-		const filtered = mapSourceData.filter((plot) => {
-			const plotFarmId = Number(
-				plot?.["talhao__fazenda__id_farmbox"]
-			);
-
-			const plotSafra = String(
-				plot?.["safra__safra"] ?? ""
-			).trim();
-
-			const plotCiclo = Number(
-				plot?.["ciclo__ciclo"]
-			);
-
-			return (
-				plotFarmId === applicationFarmId &&
-				plotSafra === applicationSafra &&
-				plotCiclo === applicationCiclo
-			);
+		return filterFarmBoxMapRows(mapSourceData, {
+			...data,
+			farmId: resolvedFarmId,
+			farmName: resolvedFarmName,
+			safra: resolvedSafra,
+			ciclo: resolvedCiclo,
 		});
-
-
-		return filtered;
-	}, [
-		mapSourceData,
-		resolvedFarmId,
-		resolvedSafra,
-		resolvedCiclo,
-	]);
-
+	}, [mapSourceData, data, resolvedFarmId, resolvedFarmName, resolvedSafra, resolvedCiclo]);
 
 	const filteredFarmArr = useMemo(() => {
-		if (!mapPlotDataForAp?.length || !resolvedFarmName) {
-			return [];
-		}
-
-		const dataFromMap = newMapArr(mapPlotDataForAp);
-		const normalizedFarmName = normalizeFarmName(resolvedFarmName);
-
-		const filtered = dataFromMap.filter((item) => {
-			return normalizeFarmName(item?.farmName) === normalizedFarmName;
-		});
-
-		return filtered;
-	}, [
-		mapPlotDataForAp,
-		resolvedFarmId,
-		resolvedFarmName,
-		resolvedSafra,
-		resolvedCiclo,
-	]);
+		return newMapArr(mapPlotDataForAp).filter(item =>
+			Array.isArray(item?.coords) && item.coords.length >= 3 &&
+			item.coords.every(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+		);
+	}, [mapPlotDataForAp]);
 
 	const mapCoordsInit = useMemo(() => {
 		if (!filteredFarmArr.length) {
