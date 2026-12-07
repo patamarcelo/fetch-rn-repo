@@ -25,7 +25,38 @@ export const dataProgramSelector = (state) => state.geral.dataProgram;
 
 export const selectDataPlantio = (state) => state.geral.plantioData;
 
-export const selectFarmBoxData = (state) => state.geral.farmBoxData;
+// FarmTruck grants access by project name; FarmBox may use a different
+// prefix or spelling. Compare the full normalized name, never a substring.
+const normalizeFarmBoxProject = (value) =>
+    typeof value === "string"
+        ? value
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim()
+            .replace(/\s+/g, " ")
+            .replace(/^(?:projeto|fazenda)\s+/, "")
+            .trim()
+        : "";
+
+const filterFarmBoxProjects = (payload, claims) => {
+    const raw = claims?.projetosLiberados ?? claims?.projetos ?? claims?.fazendas;
+    const projects = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+    const allowed = new Set(projects.map(normalizeFarmBoxProject).filter(Boolean));
+    const data = (Array.isArray(payload?.data) ? payload.data : []).filter(
+        (application) => allowed.has(normalizeFarmBoxProject(application?.farmName))
+    );
+    const farms = [...new Set(data.map((application) => application.farmName))];
+    return { ...payload, data, farms };
+};
+
+export const selectFarmBoxData = createSelector(
+    [
+        (state) => state.geral.farmBoxData,
+        (state) => state.auth.user?.customClaims,
+    ],
+    filterFarmBoxProjects
+);
 
 export const selectAreaTotal = (state) => state.geral.areaTotal;
 
