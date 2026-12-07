@@ -63,7 +63,7 @@ const MapScreen = ({ navigation, route }) => {
 		selectedParcelas = [],
 		apsCodes = [],
 		mapContext = {},
-		routeMapData = [],
+		routeMapData = null,
 	} = route?.params || {};
 
 	const [location, setLocation] = useState(null);
@@ -390,7 +390,7 @@ const MapScreen = ({ navigation, route }) => {
 
 	const mapSourceData = useMemo(() => {
 		// The response belonging to this card must take precedence over the shared Redux cache.
-		if (Array.isArray(routeMapData) && routeMapData.length) return routeMapData;
+		if (Array.isArray(routeMapData)) return routeMapData;
 		return Array.isArray(plotMap?.data)
 			? plotMap.data
 			: Array.isArray(plotMap?.dados)
