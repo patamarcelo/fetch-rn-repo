@@ -23,7 +23,7 @@ export const estagiosSelector = (state) => state.geral.estagiosProgram;
 
 export const dataProgramSelector = (state) => state.geral.dataProgram;
 
-export const selectDataPlantio = (state) => state.geral.plantioData;
+
 
 // FarmTruck grants access by project name; FarmBox may use a different
 // prefix or spelling. Compare the full normalized name, never a substring.
@@ -39,13 +39,29 @@ const normalizeFarmBoxProject = (value) =>
             .trim()
         : "";
 
-const filterFarmBoxProjects = (payload, claims) => {
+const getAllowedProjects = (claims) => {
     const raw = claims?.projetosLiberados ?? claims?.projetos ?? claims?.fazendas;
     const projects = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
-    const allowed = new Set(projects.map(normalizeFarmBoxProject).filter(Boolean));
-    const data = (Array.isArray(payload?.data) ? payload.data : []).filter(
-        (application) => allowed.has(normalizeFarmBoxProject(application?.farmName))
+    return new Set(projects.map(normalizeFarmBoxProject).filter(Boolean));
+};
+
+export const selectAllowedProjects = createSelector(
+    [(state) => state.auth.user?.customClaims],
+    getAllowedProjects
+);
+
+const filterProjectRows = (rows, allowed, getName) =>
+    (Array.isArray(rows) ? rows : []).filter((row) =>
+        allowed.has(normalizeFarmBoxProject(getName(row)))
     );
+
+export const selectDataPlantio = createSelector(
+    [(state) => state.geral.plantioData, selectAllowedProjects],
+    (rows, allowed) => filterProjectRows(rows, allowed, (row) => row?.fazenda)
+);
+
+const filterFarmBoxProjects = (payload, claims) => {
+    const data = filterProjectRows(payload?.data, getAllowedProjects(claims), (row) => row?.farmName);
     const farms = [...new Set(data.map((application) => application.farmName))];
     return { ...payload, data, farms };
 };
@@ -66,7 +82,13 @@ export const selectFarmboxSearchBar = (state) => state.geral.farmboxSearchBar;
 
 export const selectFarmboxSearchQuery = (state) => state.geral.farmBoxSearchQuery;
 
-export const selectRawColheitaData = (state) => state.geral.colheitaData || null;
+export const selectRawColheitaData = createSelector(
+    [(state) => state.geral.colheitaData, selectAllowedProjects],
+    (payload, allowed) => payload ? {
+        ...payload,
+        data: filterProjectRows(payload.data, allowed, (row) => row?.talhao__fazenda__nome),
+    } : null
+);
 
 export const selectColheitaDataToggle = (state) =>
 	state.geral.colheitaDataFilterSelected || EMPTY_OBJECT;
@@ -604,7 +626,10 @@ export const selectColheitaTotals = createSelector(
 );
 
 
-export const selectNavigationMapData = (state) => state.geral.navigationMapData;
+export const selectNavigationMapData = createSelector(
+    [(state) => state.geral.navigationMapData, selectAllowedProjects],
+    (rows, allowed) => filterProjectRows(rows, allowed, (row) => row?.projeto)
+);
 
 export const selectNavigationMapFilters = (state) => state.geral.navigationMapFilters;
 
@@ -635,8 +660,10 @@ export const selectNavigationMapSelectedParcels = (state) =>
 
 export const selectNavigationMapByKey = (state) => state.geral.navigationMapByKey;
 
-export const selectNavigationMapFiltersIndex = (state) =>
-	state.geral.navigationMapFiltersIndex || EMPTY_ARRAY;
+export const selectNavigationMapFiltersIndex = createSelector(
+    [(state) => state.geral.navigationMapFiltersIndex, selectAllowedProjects],
+    (rows, allowed) => filterProjectRows(rows, allowed, (row) => row?.projeto)
+);
 
 export const selectNavigationMapCurrentKey = createSelector(
 	[selectNavigationMapCurrentSafra, selectNavigationMapCurrentCiclo],
@@ -733,8 +760,8 @@ export const selectNavigationSelectedAreaTotal = createSelector(
 );
 
 export const selectNavigationMapFiltersIndexFromCache = createSelector(
-	[selectNavigationMapByKey, selectNavigationMapFiltersIndex],
-	(byKey, currentIndex) => {
+	[selectNavigationMapByKey, selectNavigationMapFiltersIndex, selectAllowedProjects],
+	(byKey, currentIndex, allowed) => {
 		const rows = [];
 
 		if (Array.isArray(currentIndex)) {
@@ -743,7 +770,7 @@ export const selectNavigationMapFiltersIndexFromCache = createSelector(
 
 		Object.values(byKey || {}).forEach((cacheItem) => {
 			if (Array.isArray(cacheItem?.filters_index)) {
-				rows.push(...cacheItem.filters_index);
+				rows.push(...filterProjectRows(cacheItem.filters_index, allowed, (row) => row?.projeto));
 			}
 		});
 
