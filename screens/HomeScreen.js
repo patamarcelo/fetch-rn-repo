@@ -1082,7 +1082,7 @@ const HomeScreen = ({ navigation }) => {
 	}, [getData]);
 
 	useEffect(() => {
-		if (!Array.isArray(dataPlantioServer) || dataPlantioServer.length === 0) return;
+		if (!Array.isArray(dataPlantioServer)) return;
 
 		const onlyFarm = dataPlantioServer.map((data) => data.fazenda);
 		const setFiltFarms = [...new Set(onlyFarm)].sort((a, b) =>
@@ -1090,7 +1090,8 @@ const HomeScreen = ({ navigation }) => {
 		);
 
 		dispatch(setFarms(setFiltFarms));
-	}, [dataPlantioServer, dispatch, setFarms]);
+		if (selFarm && !setFiltFarms.includes(selFarm)) dispatch(selectedFarm(""));
+	}, [dataPlantioServer, dispatch, setFarms, selFarm, selectedFarm]);
 
 	useEffect(() => {
 		if (!selFarm) {
