@@ -30,6 +30,7 @@ import { geralActions } from "../../store/redux/geral";
 
 import {
 	selectNavigationMapData,
+	selectNavigationMapFiltersIndex,
 	selectNavigationMapStatus,
 	selectNavigationMapError,
 	selectNavigationMapCurrentSafra,
@@ -226,7 +227,7 @@ const NavigationHomeScreen = ({ navigation }) => {
 	const navigationMapError = useSelector(selectNavigationMapError);
 	const navigationMapFilters = useSelector(selectNavigationMapFilters);
 	const filtersIndexRaw = useSelector(
-		(state) => state.geral.navigationMapFiltersIndex || []
+		selectNavigationMapFiltersIndex
 	);
 	const currentSafra = useSelector(selectNavigationMapCurrentSafra);
 	const currentCiclo = useSelector(selectNavigationMapCurrentCiclo);
