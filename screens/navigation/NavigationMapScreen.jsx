@@ -30,6 +30,7 @@ import { fetchNavigationMapData, geralActions } from "../../store/redux/geral";
 
 import {
 	selectNavigationMapData,
+	selectNavigationMapFiltersIndex,
 	selectNavigationMapStatus,
 	selectNavigationMapError,
 	selectNavigationMapFilters,
@@ -853,7 +854,7 @@ const NavigationMapScreen = ({ navigation, route }) => {
 	const persistedFilters = useSelector(selectNavigationMapFilterSelected);
 
 	const navigationMapFiltersIndex = useSelector(
-		(state) => state.geral.navigationMapFiltersIndex || []
+		selectNavigationMapFiltersIndex
 	);
 
 
