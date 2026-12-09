@@ -46,6 +46,7 @@ const getColor = (culture) => {
 
   const colors = {
     arroz: "#FFD700",
+    milho: "#EAB308",
     soja: "rgba(46,125,50,0.65)",
     feijão: "rgba(101,67,33,0.65)",
     feijao: "rgba(101,67,33,0.65)",
