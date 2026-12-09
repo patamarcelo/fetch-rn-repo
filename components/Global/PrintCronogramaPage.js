@@ -1,7 +1,7 @@
 import * as Print from "expo-print";
 import { shareAsync } from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
-import { iconDict } from "../../utils/assets/icon-dict.js";
+import { getIcon } from "../../utils/assets/icon-dict.js";
 
 export const createApplicationPdf = async (data, farm, options = {}) => {
     const { viewMode = "normal" } = options;
@@ -146,10 +146,9 @@ export const createApplicationPdf = async (data, farm, options = {}) => {
         .map((app) => {
             const baseAp = getFirstAp(app);
 
-            const culturaAtual = app?.parcelas?.[0]?.cultura ?? "unknown";
+            const culturaAtual = app?.parcelas?.[0]?.cultura ?? baseAp?.cultura ?? "unknown";
             const { base64: iconBase64, alt } =
-                iconDict.find((i) => i.cultura === culturaAtual) ??
-                iconDict[iconDict.length - 1];
+                getIcon(culturaAtual);
 
             const iconTag = `<img src="${iconBase64}" alt="${alt}"
                 style="width:16px;height:16px;margin-right:4px;vertical-align:middle" />`;
@@ -157,8 +156,7 @@ export const createApplicationPdf = async (data, farm, options = {}) => {
             const appsCards = (app?.parcelas || [])
                 .map((parcela) => {
                     const { base64: iconBase64Inside, alt: altInside } =
-                        iconDict.find((i) => i.cultura === parcela.cultura) ??
-                        iconDict[iconDict.length - 1];
+                        getIcon(parcela.cultura);
 
                     const iconTagInside = `<img src="${iconBase64Inside}" alt="${altInside}"
                         style="width:8px;height:8px;margin-left:3px;padding-bottom:2px;vertical-align:middle" />`;
