@@ -5,7 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 
 import { getMapSvgBase64 } from "./PrintCronogramaPagePlotMap.jsx";
-import { iconDict } from "../../utils/assets/icon-dict.js";
+import { getIcon } from "../../utils/assets/icon-dict.js";
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -290,13 +290,7 @@ const getCultureIcon = (
   size = 16
 ) => {
   const selectedIcon =
-    iconDict.find(
-      (item) =>
-        item.cultura === culture
-    ) ??
-    iconDict[
-    iconDict.length - 1
-    ];
+    getIcon(culture);
 
   if (!selectedIcon?.base64) {
     return "";
