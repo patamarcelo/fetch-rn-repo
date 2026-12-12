@@ -800,8 +800,8 @@ const FarmBoxScreen = ({ navigation }) => {
                 return {
                     farmName,
 
-                    displayName: farmName.replace(
-                        /^Fazenda\s*/i,
+                    displayName: farmName.trim().replace(
+                        /^(Fazenda|Projeto)\s+/i,
                         ""
                     ),
 
