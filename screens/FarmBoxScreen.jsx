@@ -58,6 +58,100 @@ const FARMBOX_FILTERS_STORAGE_KEY =
 
 
 
+const FARM_AVATAR_PALETTE = [
+    { background: "#EDE9FE", foreground: "#6D28D9" },
+    { background: "#FEF3C7", foreground: "#92400E" },
+    { background: "#DCFCE7", foreground: "#166534" },
+    { background: "#CFFAFE", foreground: "#155E75" },
+    { background: "#FFEDD5", foreground: "#C2410C" },
+    { background: "#DBEAFE", foreground: "#1D4ED8" },
+    { background: "#FCE7F3", foreground: "#9D174D" },
+    { background: "#CCFBF1", foreground: "#0F766E" },
+    { background: "#E0E7FF", foreground: "#4338CA" },
+    { background: "#FEE2E2", foreground: "#991B1B" },
+    { background: "#ECFCCB", foreground: "#3F6212" },
+    { background: "#F1F5F9", foreground: "#334155" },
+];
+
+const getFarmDisplayName = (name) =>
+    name.trim().replace(/^(Fazenda|Projeto)\s+/i, "");
+
+const buildFarmIdentities = (names) => {
+    const entries = [...new Set(names)]
+        .filter((name) => typeof name === "string")
+        .sort()
+        .map((name) => {
+            const words = getFarmDisplayName(name)
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toUpperCase()
+                .match(/[A-Z0-9]+/g) || [];
+            const meaningful = words.filter(
+                (word) => !["DE", "DA", "DO", "DAS", "DOS", "E"].includes(word)
+            );
+            const parts = meaningful.length ? meaningful : words;
+            const joined = parts.join("");
+            const initials = parts.length > 1
+                ? parts.map((word) => word[0]).join("").slice(0, 3)
+                : joined.slice(0, 3);
+            return { name, parts, joined, base: initials || "?" };
+        });
+
+    // Reserve natural abbreviations before resolving collisions.
+    const reserved = new Set(entries.map((entry) => entry.base));
+    const used = new Set();
+    const identities = new Map();
+
+    for (const { name, parts, joined, base } of entries) {
+        let initials = base;
+        if (used.has(initials)) {
+            const candidates = [];
+            if (parts.length > 1) {
+                for (let i = 1; i < parts[1].length; i++) {
+                    candidates.push((base.slice(0, 2) + parts[1][i]).slice(0, 3));
+                }
+                candidates.push((parts[0].slice(0, 2) + parts[1][0]).slice(0, 3));
+            }
+            for (const letter of joined) {
+                candidates.push(base.slice(0, 2) + letter);
+            }
+            for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") {
+                candidates.push(base.slice(0, 2) + letter);
+            }
+            initials = candidates.find(
+                (candidate) => !used.has(candidate) && !reserved.has(candidate)
+            );
+            if (!initials) {
+                const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+                outer: for (const a of alphabet) {
+                    for (const b of alphabet) {
+                        for (const c of alphabet) {
+                            const candidate = a + b + c;
+                            if (!used.has(candidate) && !reserved.has(candidate)) {
+                                initials = candidate;
+                                break outer;
+                            }
+                        }
+                    }
+                }
+            }
+            initials = initials || base;
+        }
+        used.add(initials);
+
+        // The API's original farm name is the stable key used by this screen.
+        let hash = 0;
+        for (const char of name) {
+            hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+        }
+        identities.set(name, {
+            initials,
+            ...FARM_AVATAR_PALETTE[hash % FARM_AVATAR_PALETTE.length],
+        });
+    }
+    return identities;
+};
+
 const FarmBoxScreen = ({ navigation }) => {
     const {
         setFarmBoxData,
@@ -731,6 +825,8 @@ const FarmBoxScreen = ({ navigation }) => {
         []
     );
 
+    const farmIdentities = useMemo(() => buildFarmIdentities(onlyFarms), [onlyFarms]);
+
     const farmCards = useMemo(() => {
         return onlyFarms
             .map((farmName) => {
@@ -800,10 +896,8 @@ const FarmBoxScreen = ({ navigation }) => {
                 return {
                     farmName,
 
-                    displayName: farmName.trim().replace(
-                        /^(Fazenda|Projeto)\s+/i,
-                        ""
-                    ),
+                    displayName: getFarmDisplayName(farmName),
+                    identity: farmIdentities.get(farmName),
 
                     applicationsCount:
                         applications.length,
@@ -855,6 +949,7 @@ const FarmBoxScreen = ({ navigation }) => {
             );
     }, [
         farmData,
+        farmIdentities,
         getApplicationKind,
         onlyFarms,
     ]);
@@ -1540,14 +1635,16 @@ const FarmBoxScreen = ({ navigation }) => {
                             ]}
                         >
                             <View style={styles.farmCardHeader}>
-                                <View style={styles.farmAvatar}>
-                                    <MaterialCommunityIcons
-                                        name="barn"
-                                        size={19}
-                                        color={
-                                            Colors.primary[700]
-                                        }
-                                    />
+                                <View style={[
+                                    styles.farmAvatar,
+                                    { backgroundColor: farmCard.identity.background },
+                                ]}>
+                                    <Text style={[
+                                        styles.farmAvatarText,
+                                        { color: farmCard.identity.foreground },
+                                    ]}>
+                                        {farmCard.identity.initials}
+                                    </Text>
                                 </View>
 
                                 <View style={styles.farmHeaderText}>
@@ -2075,6 +2172,12 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "#EEF4F8",
+    },
+
+    farmAvatarText: {
+        fontSize: 12,
+        fontWeight: "800",
+        letterSpacing: 0.2,
     },
 
     farmHeaderText: {
