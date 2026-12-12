@@ -9,6 +9,7 @@ import {
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { Colors } from "../../constants/styles";
@@ -24,7 +25,7 @@ const getIcon = (routeName, focused, color, size) => {
 	}
 
 	if (routeName === "FarmBoxStackT") {
-		return <Ionicons name="hourglass-outline" color={color} size={size} />;
+		return <MaterialCommunityIcons name="clipboard-list-outline" color={color} size={size} />;
 	}
 
 	if (routeName === "Programações") {
@@ -41,7 +42,7 @@ const getIcon = (routeName, focused, color, size) => {
 const getLabel = (route) => {
 	if (route.name === "Next") return "Programas";
 	if (route.name === "NavigationTab") return "Navegação";
-	if (route.name === "FarmBoxStackT") return "FarmBox";
+	if (route.name === "FarmBoxStackT") return "APs";
 	if (route.name === "Programações") return "Programações";
 	if (route.name === "Plantio / Colheita") return "Colheita";
 
