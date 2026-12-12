@@ -24,7 +24,7 @@ const FarmBoxStack = () => {
 				name="FarmBoxStack"
 				component={FarmBoxScreen}
 				options={{
-					title: "FarmBox",
+					title: "Aplicações",
 				}}
 			/>
 		</Stack.Navigator>
