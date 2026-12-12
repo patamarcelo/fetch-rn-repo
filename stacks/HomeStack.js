@@ -149,10 +149,10 @@ const AndroidTabs = ({ plantioTabMeta }) => {
 				name="FarmBoxStackT"
 				component={FarmBoxStack}
 				options={{
-					title: "FarmBox",
+					title: "APs",
 					tabBarIcon: ({ color }) => (
-						<Ionicons
-							name="hourglass-outline"
+						<MaterialCommunityIcons
+							name="clipboard-list-outline"
 							color={color}
 							size={iconSize}
 						/>
@@ -224,8 +224,8 @@ const IOSTabs = ({ plantioTabMeta }) => {
 				name="FarmBoxStackT"
 				component={FarmBoxStack}
 				options={{
-					title: "FarmBox",
-					tabBarIcon: nativeIcon("hourglass"),
+					title: "APs",
+					tabBarIcon: nativeIcon("list.clipboard"),
 				}}
 			/>
 
