@@ -497,7 +497,7 @@ const FarmBoxScreen = ({ navigation }) => {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            title: "FarmBox",
+            title: "Aplicações",
             headerShadowVisible: false,
             headerTransparent: false,
 
