@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { LINKMachine } from "../../utils/api";
+import { auth } from "../firebase";
 
 const DEFAULT_MACHINE_FILTERS = {
 	fazendaId: null,
@@ -70,12 +71,16 @@ export const fetchMachines = createAsyncThunk(
 
 			console.log("THUNK fetchMachines chamado com:", payload);
 
+			const firebaseUser = auth.currentUser;
+			if (!firebaseUser) throw new Error("Sessão Firebase indisponível.");
+			const firebaseToken = await firebaseUser.getIdToken();
 			const response = await fetch(`${LINKMachine}/maquinario/machines/list_app/`, {
 				method: "POST",
 				body: JSON.stringify(payload),
 				headers: {
 					"Content-Type": "application/json",
 					Authorization: `Token ${process.env.EXPO_PUBLIC_REACT_APP_DJANGO_TOKEN}`,
+					"X-Firebase-ID-Token": firebaseToken,
 				},
 			});
 

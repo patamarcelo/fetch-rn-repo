@@ -1,3 +1,4 @@
+import { getProjectClaims } from "../firebase/projectAccess";
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase';
@@ -18,7 +19,7 @@ export const login = createAsyncThunk('auth/login', async ({ email, password }, 
             displayName: firebaseUser.displayName,
             photoURL: firebaseUser.photoURL,
             emailVerified: firebaseUser.emailVerified,
-            customClaims: idTokenResult.claims,
+            customClaims: await getProjectClaims(idTokenResult),
             token: idTokenResult.token,
         };
     } catch (error) {
@@ -93,7 +94,7 @@ export const hydrateFirebaseUser = createAsyncThunk(
                 displayName: firebaseUser.displayName,
                 photoURL: firebaseUser.photoURL,
                 emailVerified: firebaseUser.emailVerified,
-                customClaims: idTokenResult.claims,
+                customClaims: await getProjectClaims(idTokenResult),
                 token: idTokenResult.token,
             };
         } catch (error) {

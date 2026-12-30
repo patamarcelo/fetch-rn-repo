@@ -1,3 +1,4 @@
+import { getProjectClaims } from "./projectAccess";
 import { EXPO_PUBLIC_REACT_APP_DJANGO_TOKEN } from "@env";
 import { logout, setUser } from "../redux/authSlice";
 import { NODEUSERLINK } from "../../utils/api";
@@ -50,22 +51,6 @@ export const checkUserStatus = async (dispatch, userFromRedux) => {
 
         const idTokenResult = await firebaseUser.getIdTokenResult(true);
 
-        console.log("Firebase user encontrado. Claims atualizados:", {
-            uid: firebaseUser.uid,
-            email: firebaseUser.email,
-            customClaims: idTokenResult.claims,
-        });
-
-        dispatch(setUser({
-            uid: firebaseUser.uid,
-            email: firebaseUser.email,
-            displayName: firebaseUser.displayName,
-            photoURL: firebaseUser.photoURL,
-            emailVerified: firebaseUser.emailVerified,
-            customClaims: idTokenResult.claims,
-            token: idTokenResult.token,
-        }));
-
         const response = await fetch(`${NODEUSERLINK}/check-user/`, {
             method: "POST",
             headers: {
@@ -113,6 +98,17 @@ export const checkUserStatus = async (dispatch, userFromRedux) => {
 
             return;
         }
+        const customClaims = await getProjectClaims(idTokenResult);
+        dispatch(setUser({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: firebaseUser.displayName,
+            photoURL: firebaseUser.photoURL,
+            emailVerified: firebaseUser.emailVerified,
+            customClaims,
+            token: idTokenResult.token,
+        }));
+
     } catch (error) {
         console.log("Falha silenciosa ao verificar usuário. Tentará novamente em outra abertura.", error);
     }
